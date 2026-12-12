@@ -43,11 +43,11 @@ const daysAgoStr = (n: number) => {
 };
 
 // The receive form only ever writes what UPDATE_ORGIN actually persists (see Orgin page's
-// note on the same limitation, the other direction) — vehicle-reported-on, delay/fast-mode
+// note on the same limitation, the other direction) — vehicle-reported-on, unloaded-on, delay/fast-mode
 // applicable, ODC, and status. Nothing about the shipment itself (customer/route/vehicle) is
 // editable from here.
 const EMPTY_RECEIVE = {
-  vehicle_reported_on: '', delay_applicable_or_not: 'N' as 'Y' | 'N',
+  vehicle_reported_on: '', unloaded_on: '', delay_applicable_or_not: 'N' as 'Y' | 'N',
   fast_mode_applicable_or_not: 'N' as 'Y' | 'N', odc: 'N' as 'Y' | 'N',
 };
 
@@ -120,6 +120,7 @@ export default function DestinationPage() {
       // Held in the input's own local "YYYY-MM-DDTHH:mm" shape while editing — converted
       // back to a full ISO timestamp only when the form is actually saved (see doSave).
       vehicle_reported_on: toDatetimeLocalValue(row.vehicle_reported_on),
+      unloaded_on: toDatetimeLocalValue(row.unloaded_on),
       delay_applicable_or_not: (row.delay_applicable_or_not as 'Y' | 'N') ?? 'N',
       fast_mode_applicable_or_not: (row.fast_mode_applicable_or_not as 'Y' | 'N') ?? 'N',
       odc: (row.odc as 'Y' | 'N') ?? 'N',
@@ -149,6 +150,9 @@ export default function DestinationPage() {
   // already uploaded in an earlier Save.
   const validateReceiveForm = () => {
     if (!receiveForm.vehicle_reported_on) { toast.error('Vehicle Reported On is required.'); return false; }
+    if (!receiveForm.unloaded_on) { toast.error('Unloaded On is required.'); return false; }
+    // Both are local "YYYY-MM-DDTHH:mm" strings, so a plain string compare orders them correctly.
+    if (receiveForm.unloaded_on < receiveForm.vehicle_reported_on) { toast.error("Unloaded On can't be earlier than Vehicle Reported On."); return false; }
     const hasLr = receiveLrFiles.length > 0 || receiveExistingKinds.has('LR');
     if (!hasLr) { toast.error('LR Document is required.'); return false; }
     if (receiveForm.odc === 'Y') {
@@ -167,6 +171,7 @@ export default function DestinationPage() {
         flag: 'D',
         ...receiveForm,
         vehicle_reported_on: fromDatetimeLocalValue(receiveForm.vehicle_reported_on),
+        unloaded_on: fromDatetimeLocalValue(receiveForm.unloaded_on),
         org_status: submit ? 'S' : 'C',
       };
       const formData = new FormData();
@@ -235,6 +240,7 @@ export default function DestinationPage() {
     { key: 'lr_date', label: 'LR Date', render: (row) => formatDateOnly(row.lr_date) },
     { key: 'curr_status', label: 'Status', render: (row) => <span className="inline-flex items-center whitespace-nowrap">{statusBadge(row.curr_status)}<OverdueTag row={row} testId={`overdue-tag-${row.id}`} /></span> },
     { key: 'vehicle_reported_on', label: 'Vehicle Reported On', render: (row) => formatDateTime(row.vehicle_reported_on) },
+    { key: 'unloaded_on', label: 'Unloaded On', render: (row) => row.unloaded_on ? formatDateTime(row.unloaded_on) : '—' },
     {
       key: 'actions', label: 'Actions',
       render: (row) => (
@@ -327,6 +333,7 @@ export default function DestinationPage() {
               ['LR No', viewRow.lr_no], ['LR Date', formatDateOnly(viewRow.lr_date)],
               ['Transporter', viewRow.transporter_name], ['Transit Days', viewRow.transit_days],
               ['Vehicle Reported On', formatDateTime(viewRow.vehicle_reported_on)],
+              ['Unloaded On', viewRow.unloaded_on ? formatDateTime(viewRow.unloaded_on) : '—'],
               ['Delay Applicable', viewRow.delay_applicable_or_not ?? '—'],
               ['Fast Mode Applicable', viewRow.fast_mode_applicable_or_not ?? '—'],
               ['Receive ODC', viewRow.odc ?? '—'],
@@ -361,6 +368,12 @@ export default function DestinationPage() {
                   <FieldLabel>Vehicle Reported On <span className="text-red-500">*</span></FieldLabel>
                   <input type="datetime-local" data-testid="destination-modal-vehicle-reported-on-input" disabled={formLocked} className={SEL} value={receiveForm.vehicle_reported_on}
                     onChange={e => setReceiveForm(p => ({ ...p, vehicle_reported_on: e.target.value }))} />
+                </div>
+                <div>
+                  <FieldLabel>Unloaded On <span className="text-red-500">*</span></FieldLabel>
+                  <input type="datetime-local" data-testid="destination-modal-unloaded-on-input" disabled={formLocked} className={SEL} value={receiveForm.unloaded_on}
+                    min={receiveForm.vehicle_reported_on || undefined}
+                    onChange={e => setReceiveForm(p => ({ ...p, unloaded_on: e.target.value }))} />
                 </div>
                 <div>
                   <FieldLabel>Delay Applicable <span className="text-red-500">*</span></FieldLabel>

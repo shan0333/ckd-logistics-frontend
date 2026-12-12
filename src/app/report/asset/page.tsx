@@ -115,6 +115,7 @@ function AssetReportPage() {
                       <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[11px] font-semibold">{e.shipmentStatus ?? '—'}</span>
                       <span className="text-slate-500 flex items-center gap-1">{e.routeFrom ?? '—'} <RiArrowRightLine className="w-3 h-3" /> {e.routeTo ?? '—'}</span>
                       <span className="text-slate-400">· mapped {formatDateTime(e.mappedDate)}{e.mappedBy ? ` by ${e.mappedBy}` : ''}</span>
+                      {e.unloadedOn && <span className="text-slate-400">· unloaded {formatDateTime(e.unloadedOn)}</span>}
                     </li>
                   ))}
                   {a.current.length > 1 && (
@@ -133,6 +134,7 @@ function AssetReportPage() {
                     <th className="py-2 pr-3">Shipment Status</th>
                     <th className="py-2 pr-3">Route</th>
                     <th className="py-2 pr-3">Mapped</th>
+                    <th className="py-2 pr-3">Unloaded On</th>
                     <th className="py-2 pr-3">Removed</th>
                   </tr>
                 </thead>
@@ -143,6 +145,7 @@ function AssetReportPage() {
                       <td className="py-2 pr-3">{e.shipmentStatus ?? '—'}</td>
                       <td className="py-2 pr-3 whitespace-nowrap">{e.routeFrom ?? '—'} → {e.routeTo ?? '—'}</td>
                       <td className="py-2 pr-3 whitespace-nowrap">{formatDateTime(e.mappedDate)}{e.mappedBy ? <span className="text-slate-400"> · {e.mappedBy}</span> : null}</td>
+                      <td className="py-2 pr-3 whitespace-nowrap">{e.unloadedOn ? formatDateTime(e.unloadedOn) : '—'}</td>
                       <td className="py-2 pr-3 whitespace-nowrap">
                         {e.removedDate
                           ? <>{formatDateTime(e.removedDate)}{e.removedBy ? <span className="text-slate-400"> · {e.removedBy}</span> : null}</>

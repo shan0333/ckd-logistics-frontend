@@ -132,10 +132,9 @@ export default function BillingDetailsPage() {
     if (!row.shipmentNo) return;
     setLoadingBillingDocs(true);
     try {
-      // Passing anything other than "ORGIN" skips the backend's category filter (see
-      // OrginServiceImpl.getImageList), so this also returns any LR/ODC docs on the same
-      // shipment — filtered back down to just this record's own Transporter Billing doc(s).
-      const res = await getOrginImages(row.shipmentNo, 'DEST');
+      // Billing documents are served only through the BILLING flag (they no longer appear on the
+      // Receiving / Shipment screens). Still filtered by category in case of older data.
+      const res = await getOrginImages(row.shipmentNo, 'BILLING');
       const images: OrginImage[] = res.data?.data ?? [];
       setExistingBillingDocs(images.filter((img) => img.category === 'BILLING'));
     } catch {

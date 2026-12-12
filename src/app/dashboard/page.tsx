@@ -220,12 +220,12 @@ function TransporterChart() {
 }
 
 // ── Inward ODC ─────────────────────────────────────────────────────────────────────────────
-function InwardOdcChart() {
+function InwardOdcChart({ wide = false }: { wide?: boolean }) {
   const [period, setPeriod] = usePeriod();
   const { data, loading, error } = useWidgetData<InwardOdc>('inwardOdc', period);
   const rows = data?.byDestination ?? [];
   return (
-    <Widget testId="dash-inward-odc" exportName="inward-odc" title="Inward ODC" icon={RiBox3Line}
+    <Widget testId="dash-inward-odc" exportName="inward-odc" title="Inward ODC" icon={RiBox3Line} className={wide ? 'lg:col-span-3' : undefined}
       period={period} onPeriod={setPeriod} loading={loading} error={error}
       table={{ columns: [{ key: 'name', label: 'Destination' }, { key: 'shipments', label: 'ODC Shipments', numeric: true }], rows: rows as never }}>
       <div className="flex flex-col gap-3 pt-1">
@@ -263,7 +263,7 @@ const dayLabel = (iso: string) => {
   return d.toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit' });
 };
 
-function WeeklyCharts() {
+function WeeklyCharts({ hideAssets = false }: { hideAssets?: boolean }) {
   const [days, setDays] = useState<WeeklyDay[] | null>(null);
   const [range, setRange] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -282,7 +282,7 @@ function WeeklyCharts() {
     { key: 'received', title: 'Shipments Received', icon: RiCalendarCheckLine, testId: 'dash-weekly-received' },
     { key: 'receivingOdc', title: 'Receiving ODC', icon: RiInboxArchiveLine, testId: 'dash-weekly-receiving-odc' },
     { key: 'assetsMapped', title: 'Assets Mapped', icon: RiBarcodeBoxLine, testId: 'dash-weekly-assets' },
-  ];
+  ].filter((c) => !(hideAssets && c.key === 'assetsMapped')) as { key: keyof WeeklyDay; title: string; icon: IconType; testId: string }[];
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
       {charts.map((c) => {
@@ -314,7 +314,8 @@ function WeeklyCharts() {
 
 // What the dashboard shows depends on the user's group (backend /dashboard2/access): the page needs
 // the Dashboard module; shipment charts need Shipments/Receiving; billing charts need Billing/Billing Reports.
-type DashAccess = { allowed: boolean; shipments: boolean; billing: boolean };
+// customer: Customer-group logins don't get the Transporter Shipments chart or the weekly Assets Mapped chart.
+type DashAccess = { allowed: boolean; shipments: boolean; billing: boolean; customer: boolean };
 
 export default function DashboardPage() {
   const [access, setAccess] = useState<DashAccess | 'checking' | 'error'>('checking');
@@ -322,7 +323,7 @@ export default function DashboardPage() {
     getDashboardAccess()
       .then((res) => {
         const a = res.data?.data?.[0] ?? {};
-        setAccess({ allowed: !!a.allowed, shipments: !!a.shipments, billing: !!a.billing });
+        setAccess({ allowed: !!a.allowed, shipments: !!a.shipments, billing: !!a.billing, customer: !!a.customer });
       })
       .catch(() => setAccess('error'));
   }, []);
@@ -332,7 +333,7 @@ export default function DashboardPage() {
   if (access === 'error') return <div className="min-h-[300px] flex items-center justify-center text-red-600 text-sm">Could not load the dashboard.</div>;
   if (!access.allowed) return <NoAccess />;
   if (!access.shipments && !access.billing) return <NothingToShow />;
-  return <Dashboard shipments={access.shipments} billing={access.billing} />;
+  return <Dashboard shipments={access.shipments} billing={access.billing} customer={access.customer} />;
 }
 
 function NothingToShow() {
@@ -344,7 +345,7 @@ function NothingToShow() {
   );
 }
 
-function Dashboard({ shipments, billing }: { shipments: boolean; billing: boolean }) {
+function Dashboard({ shipments, billing, customer }: { shipments: boolean; billing: boolean; customer: boolean }) {
   // Full-dashboard PDF: each block below is captured as its own image so pages only ever break
   // *between* blocks (see lib/pdfExport). Side-by-side widgets are captured as their whole row,
   // so the PDF keeps the on-screen layout. What's captured is exactly what's on screen — each
@@ -405,12 +406,12 @@ function Dashboard({ shipments, billing }: { shipments: boolean; billing: boolea
 
       {shipments && (
         <div ref={row2Ref} className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
-          <TransporterChart />
-          <InwardOdcChart />
+          {!customer && <TransporterChart />}
+          <InwardOdcChart wide={customer} />
         </div>
       )}
 
-      {shipments && <div ref={weeklyRef}><WeeklyCharts /></div>}
+      {shipments && <div ref={weeklyRef}><WeeklyCharts hideAssets={customer} /></div>}
     </div>
   );
 }

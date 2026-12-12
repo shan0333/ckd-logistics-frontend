@@ -48,7 +48,9 @@ export const getUserList = () => api.get('/getUser');
 export const saveUser = (payload: any) => api.post('/createUser', payload);
 export const resetUserPassword = (payload: any) => api.post('/resetPassword', payload);
 export const viewUserPassword = (id: any) => api.get(`/view/${id}`);
-export const getOrginImages = (shipmentNo: string, flag: 'ORGIN' | 'DEST') =>
+// BILLING = the shipment's billing documents only (Billing screen; needs Billing access). ORGIN and DEST
+// never include billing documents.
+export const getOrginImages = (shipmentNo: string, flag: 'ORGIN' | 'DEST' | 'BILLING') =>
   api.get(`/getImage/${shipmentNo}/${flag}`);
 export const deleteOrginImage = (id: number) => api.get(`/deleteImage/${id}`);
 export const getTransporterName = () => api.get('/transporterName');

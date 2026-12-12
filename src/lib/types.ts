@@ -49,6 +49,8 @@ export interface Orgin {
   fast_mode_applicable_or_not?: 'Y' | 'N';
   delay_applicable_or_not?: 'Y' | 'N';
   vehicle_reported_on?: string;
+  /** Receiving: when the vehicle was unloaded at the destination. */
+  unloaded_on?: string;
   flag?: 'O' | 'D';         // 'O' = Origin (outbound from this location), 'D' = Destination (inbound)
   org_status?: 'O' | 'C' | 'S'; // Open -> Work-in-progress (Save) -> Submitted (locked)
   curr_status?: string;     // computed display status: NEW/TRANSIT/RECEIVED/WORK IN-PROGRESS/OVER DUE
@@ -199,6 +201,7 @@ export interface AssetMappingEntry {
   routeTo?: string;
   vehicleNo?: string;
   mappedDate?: string;
+  unloadedOn?: string;
   mappedBy?: string;
   removedDate?: string | null;
   removedBy?: string | null;

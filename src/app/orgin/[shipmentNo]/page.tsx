@@ -200,6 +200,8 @@ export default function ShipmentViewPage() {
                   </span>
                 )}
               </div>
+              <Field label="Unloaded On" value={row.unloaded_on ? formatDateTime(row.unloaded_on) : undefined} />
+              <div />
               <Field label="Created By" value={row.created_By} />
               <Field label="Updated By" value={row.updated_By} />
             </div>

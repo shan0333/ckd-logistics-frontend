@@ -147,6 +147,10 @@ export default function OrginPage() {
       key: 'ata', label: 'ATA',
       render: (row) => row.vehicle_reported_on ? formatDateTime(row.vehicle_reported_on) : '—',
     },
+    {
+      key: 'unloaded_on', label: 'Unloaded On',
+      render: (row) => row.unloaded_on ? formatDateTime(row.unloaded_on) : '—',
+    },
     { key: 'curr_status', label: 'Status', render: (row) => <span className="inline-flex items-center whitespace-nowrap">{statusBadge(row.curr_status)}<OverdueTag row={row} testId={`overdue-tag-${row.id}`} /></span> },
     { key: 'created_By', label: 'Created By' },
     {
