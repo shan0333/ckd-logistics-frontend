@@ -31,7 +31,7 @@ import BrandMark from './BrandMark';
 
 // module: shown only to users whose group can at least view it (lib/access.tsx); adminOnly: ADMIN /
 // SUPER ADMIN role only. Items with neither are shown to everyone.
-interface NavItem { label: string; href: string; icon: IconType; testId: string; module?: AccessModule; adminOnly?: boolean; reportKey?: ReportKey }
+interface NavItem { label: string; href: string; icon: IconType; testId: string; module?: AccessModule; adminOnly?: boolean; noCustomer?: boolean; reportKey?: ReportKey }
 
 const NAV_ITEMS: (NavItem | { label: string; icon: IconType; testId: string; base: string; children: NavItem[] })[] = [
   { label: 'Dashboard', href: '/dashboard',   icon: RiDashboardLine,      testId: 'nav-dashboard', module: 'DASHBOARD' },
@@ -43,7 +43,7 @@ const NAV_ITEMS: (NavItem | { label: string; icon: IconType; testId: string; bas
       { label: 'Shipment Report', href: '/report/shipment', icon: RiTruckFill,      testId: 'nav-report-shipment', reportKey: 'shipment', module: 'SHIPMENT_REPORT' },
       { label: 'Billing Report',  href: '/report/billing',  icon: RiBillLine,       testId: 'nav-report-billing', reportKey: 'billing', module: 'BILLING_REPORT' },
       { label: 'ODC Report',      href: '/report/odc',      icon: RiBox3Line,       testId: 'nav-report-odc', reportKey: 'odc', module: 'ODC_REPORT' },
-      { label: 'Asset Report',    href: '/report/asset',    icon: RiBarcodeBoxLine, testId: 'nav-report-asset', reportKey: 'asset', module: 'ODC_REPORT' },
+      { label: 'Asset Report',    href: '/report/asset',    icon: RiBarcodeBoxLine, testId: 'nav-report-asset', reportKey: 'asset', module: 'ODC_REPORT', noCustomer: true },
       { label: 'SOF',             href: '/report/sof',      icon: RiFileShieldLine, testId: 'nav-report-sof', reportKey: 'sof', module: 'SOF' },
     ],
   },
@@ -59,8 +59,8 @@ export default function Sidebar() {
   useEffect(() => { setMounted(true); }, []);
   const pathname = usePathname();
   const router = useRouter();
-  const { canView, isAccessAdmin } = useAccess();
-  const visible = (c: NavItem) => (!c.adminOnly || isAccessAdmin) && (!c.module || canView(c.module));
+  const { canView, isAccessAdmin, isCustomer } = useAccess();
+  const visible = (c: NavItem) => (!c.adminOnly || isAccessAdmin) && (!c.noCustomer || !isCustomer) && (!c.module || canView(c.module));
   // A group starts expanded whenever one of its pages is open; the user can still toggle it.
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const isActive = (href: string) => mounted && (pathname === href || pathname.startsWith(href + '/'));

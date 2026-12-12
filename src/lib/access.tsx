@@ -27,6 +27,8 @@ export interface MyAccess {
   appAllowed: boolean;
   group: string | null;
   modules: Partial<Record<AccessModule, AccessLevel>>;
+  /** Customer login: customer-restricted pages (Asset Report) are hidden. */
+  customer?: boolean;
 }
 
 interface AccessState {
@@ -36,6 +38,7 @@ interface AccessState {
   canEdit: (m: AccessModule) => boolean;
   isAccessAdmin: boolean;
   appAllowed: boolean;
+  isCustomer: boolean;
 }
 
 const CACHE_KEY = 'logisticsAccess';
@@ -55,7 +58,7 @@ export function clearAccessCache() {
 }
 
 const AccessContext = createContext<AccessState>({
-  loaded: false, access: null, canView: () => false, canEdit: () => false, isAccessAdmin: false, appAllowed: true,
+  loaded: false, access: null, canView: () => false, canEdit: () => false, isAccessAdmin: false, appAllowed: true, isCustomer: false,
 });
 
 /** Fetches the current user's access (the token must already be in the session). */
@@ -63,7 +66,7 @@ export async function fetchMyAccess(): Promise<MyAccess | null> {
   const res = await getMyAccess();
   const a = res.data?.data?.[0] as MyAccess | undefined;
   if (!a) return null;
-  return { admin: !!a.admin, appAllowed: a.appAllowed !== false, group: a.group ?? null, modules: a.modules ?? {} };
+  return { admin: !!a.admin, appAllowed: a.appAllowed !== false, group: a.group ?? null, modules: a.modules ?? {}, customer: !!a.customer };
 }
 
 export function writeAccessCache(a: MyAccess) {
@@ -96,7 +99,7 @@ export function AccessProvider({ enabled, children }: { enabled: boolean; childr
   const canEdit = useCallback((m: AccessModule) => access?.modules?.[m] === 'FULL', [access]);
 
   return (
-    <AccessContext.Provider value={{ loaded, access, canView, canEdit, isAccessAdmin: !!access?.admin, appAllowed: access?.appAllowed !== false }}>
+    <AccessContext.Provider value={{ loaded, access, canView, canEdit, isAccessAdmin: !!access?.admin, appAllowed: access?.appAllowed !== false, isCustomer: !!access?.customer }}>
       {children}
     </AccessContext.Provider>
   );
@@ -105,14 +108,15 @@ export function AccessProvider({ enabled, children }: { enabled: boolean; childr
 export const useAccess = () => useContext(AccessContext);
 
 // Which module (and level) each page needs. First match wins, so specific paths come first.
-const PAGE_RULES: { test: (p: string) => boolean; module?: AccessModule; level?: AccessLevel; adminOnly?: boolean }[] = [
+const PAGE_RULES: { test: (p: string) => boolean; module?: AccessModule; level?: AccessLevel; adminOnly?: boolean; noCustomer?: boolean }[] = [
   { test: (p) => p === '/dashboard' || p.startsWith('/dashboard/'), module: 'DASHBOARD' },
   { test: (p) => p === '/orgin/new' || /^\/orgin\/[^/]+\/edit$/.test(p), module: 'SHIPMENTS', level: 'FULL' },
   { test: (p) => p === '/orgin' || p.startsWith('/orgin/'), module: 'SHIPMENTS' },
   { test: (p) => p.startsWith('/destination'), module: 'RECEIVING' },
   { test: (p) => p.startsWith('/report/shipment'), module: 'SHIPMENT_REPORT' },
   { test: (p) => p.startsWith('/report/billing'), module: 'BILLING_REPORT' },
-  { test: (p) => p.startsWith('/report/odc') || p.startsWith('/report/asset'), module: 'ODC_REPORT' },
+  { test: (p) => p.startsWith('/report/asset'), module: 'ODC_REPORT', noCustomer: true },
+  { test: (p) => p.startsWith('/report/odc'), module: 'ODC_REPORT' },
   { test: (p) => p.startsWith('/report/sof'), module: 'SOF' },
   { test: (p) => p.startsWith('/transporter-master'), module: 'TRANSPORTER' },
   { test: (p) => p.startsWith('/billing-details'), module: 'BILLING' },
@@ -137,6 +141,7 @@ export function pageAllowed(pathname: string, state: AccessState): boolean {
   const rule = PAGE_RULES.find((r) => r.test(pathname));
   if (!rule) return true;
   if (rule.adminOnly) return state.isAccessAdmin;
+  if (rule.noCustomer && state.isCustomer) return false;
   if (!rule.module) return true;
   return rule.level === 'FULL' ? state.canEdit(rule.module) : state.canView(rule.module);
 }
