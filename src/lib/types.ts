@@ -23,6 +23,9 @@ export interface Orgin {
   vehicle_type?: string;    // read: display name; write: generic_data id (category='VEHICLE_TYPE') as a string
   vehicle_id?: string;      // read-only: vehicle type's numeric id
   vehicle_no?: string;
+  // Optional transporter tracking URL — only http/https is saved (backend normalizes
+  // "www.x.com" to "https://www.x.com" and rejects anything else).
+  tracking_link?: string;
   lr_no?: string;
   lr_date?: string;
   transporter_name?: string;        // denormalized snapshot; prefer transporter_master_name for display
@@ -38,12 +41,21 @@ export interface Orgin {
   // any additional ones beyond what's already saved). Never populated on read — fetch existing
   // scans separately via getOdcLotsByShipmentNo.
   odc_lots?: OdcLot[];
+  // Write-only — Asset Mapping. asset_mappings: NEW asset scans in this request; removed_asset_ids:
+  // already-saved asset ids the user removed in Edit (applied by the backend on save). Never
+  // populated on read — fetch saved assets via getAssetMappingsByShipmentNo.
+  asset_mappings?: AssetMapping[];
+  removed_asset_ids?: number[];
   fast_mode_applicable_or_not?: 'Y' | 'N';
   delay_applicable_or_not?: 'Y' | 'N';
   vehicle_reported_on?: string;
   flag?: 'O' | 'D';         // 'O' = Origin (outbound from this location), 'D' = Destination (inbound)
   org_status?: 'O' | 'C' | 'S'; // Open -> Work-in-progress (Save) -> Submitted (locked)
   curr_status?: string;     // computed display status: NEW/TRANSIT/RECEIVED/WORK IN-PROGRESS/OVER DUE
+  // Read-only, computed server-side (ShipmentTimeline): 'Y' when the ETA date (LR date + transit
+  // days) passed without the vehicle reporting, or it reported after the ETA date. Stays 'Y' after
+  // a late arrival, unlike the OVER DUE status.
+  overdue?: 'Y' | 'N';
   // Capital "By" is not a typo — Jackson derives the JSON key from the Java getter
   // (getCreated_By/getUpdated_By) by stripping "get" and lowercasing only the first
   // character, so the wire property really is "created_By"/"updated_By".
@@ -88,6 +100,17 @@ export interface OdcLot {
   createdDate?: string;
 }
 
+// One scanned asset mapped to a shipment (orgin_asset) — Matches Logistics-backend's
+// AssetMapping.java (camelCase both ways). scanCode is the raw barcode/QR text; see
+// lib/assetScan.ts for how structured codes are broken out into readable values.
+export interface AssetMapping {
+  id?: number;
+  orginId?: number;
+  scanCode?: string;
+  createdBy?: number;
+  createdDate?: string;
+}
+
 // Matches Logistics-backend's FilterData.java exactly (same case-sensitive-JSON caveat as
 // Orgin above). loc_id is a string (parsed server-side with Integer.parseInt) — pass '' for "no
 // fixed location" on the plain list endpoint (falls back to no location filter), but note
@@ -121,6 +144,8 @@ export interface Transporter {
 // totalBillingAmount/customerTotalAmount/shipmentNo are read-only, computed/joined server-side.
 export interface BillingDetails {
   id?: number;
+  transporterRemarks?: string; // optional, Transporter Billing section (max 1000)
+  customerRemarks?: string;    // optional, Customer Billing section (max 1000)
   orginId?: number;
   shipmentNo?: string;
   grnNumber?: string;
@@ -152,6 +177,37 @@ export interface EligibleShipment {
   vehicle_no?: string;
   transporter_name?: string;
   lr_date?: string;
+}
+
+// Matches Logistics-backend's ReportFilter.java (Reports menu). Every field optional.
+export type ReportDateType = 'LR' | 'ETA' | 'ATA' | 'CREATED';
+export interface ReportFilter {
+  statuses?: string[];
+  dateType?: ReportDateType;
+  fromDate?: string; // yyyy-MM-dd
+  toDate?: string;
+  shipmentNos?: string[];
+  transporters?: string[];
+  odcType?: 'INWARD' | 'RECEIVING' | 'BOTH'; // ODC report only
+}
+
+// One asset from /reports/asset — current mapping(s) + full history (newest first).
+export interface AssetMappingEntry {
+  shipmentNo?: string;
+  shipmentStatus?: string;
+  routeFrom?: string;
+  routeTo?: string;
+  vehicleNo?: string;
+  mappedDate?: string;
+  mappedBy?: string;
+  removedDate?: string | null;
+  removedBy?: string | null;
+}
+export interface AssetReportItem {
+  scanCode: string;
+  status: 'NOT MAPPED' | 'IN TRANSIT' | 'AT DESTINATION';
+  current: AssetMappingEntry[];
+  history: AssetMappingEntry[];
 }
 
 export interface OrginFilter {

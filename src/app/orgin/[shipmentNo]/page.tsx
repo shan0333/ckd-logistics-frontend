@@ -1,20 +1,24 @@
 'use client';
 
+import OverdueTag from '@/components/ui/OverdueTag';
 import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import toast from 'react-hot-toast';
-import { getOrginByShipmentNo, getOrginImages, getOdcLotsByShipmentNo } from '@/lib/api';
-import { Orgin, OrginImage, OdcLot } from '@/lib/types';
+import { getOrginByShipmentNo, getOrginImages, getOdcLotsByShipmentNo, getAssetMappingsByShipmentNo } from '@/lib/api';
+import { Orgin, OrginImage, OdcLot, AssetMapping } from '@/lib/types';
 import Spinner from '@/components/ui/Spinner';
 import ShipmentImageGrid from '@/components/ui/ShipmentImageGrid';
+import AssetScanValues from '@/components/ui/AssetScanValues';
+import TrackingLink from '@/components/ui/TrackingLink';
 import { SectionCard as Card } from '@/components/ui/SectionCard';
 import { formatDateTime, formatDateOnly } from '@/lib/dateTime';
 import {
   RiArrowLeftLine, RiCheckLine, RiEditLine, RiTruckLine, RiInboxArchiveLine,
-  RiBox3Line, RiImage2Line, RiTimeLine, RiAlertLine, RiRocket2Line,
+  RiBox3Line, RiImage2Line, RiTimeLine, RiAlertLine, RiRocket2Line, RiBarcodeBoxLine,
 } from 'react-icons/ri';
 import type { IconType } from 'react-icons';
+import { useAccess } from '@/lib/access';
 
 // Prefer the live Transporter Master name (joined server-side by transporter_master_id) over the
 // free-text snapshot — matches the Shipments list's own fallback logic.
@@ -66,6 +70,7 @@ function Field({ label, value, badge }: {
 
 export default function ShipmentViewPage() {
   const params = useParams<{ shipmentNo: string }>();
+  const canEdit = useAccess().canEdit('SHIPMENTS');
   const shipmentNo = decodeURIComponent(params.shipmentNo);
 
   const [loading, setLoading] = useState(true);
@@ -74,6 +79,8 @@ export default function ShipmentViewPage() {
   const [loadingImages, setLoadingImages] = useState(true);
   const [odcLots, setOdcLots] = useState<OdcLot[]>([]);
   const [loadingOdcLots, setLoadingOdcLots] = useState(true);
+  const [assets, setAssets] = useState<AssetMapping[]>([]);
+  const [loadingAssets, setLoadingAssets] = useState(true);
 
   useEffect(() => {
     (async () => {
@@ -103,6 +110,15 @@ export default function ShipmentViewPage() {
       } catch { toast.error('Failed to load Inward ODC lots'); }
       finally { setLoadingOdcLots(false); }
     })();
+
+    (async () => {
+      setLoadingAssets(true);
+      try {
+        const res = await getAssetMappingsByShipmentNo(shipmentNo);
+        setAssets(Array.isArray(res.data?.data) ? res.data.data : []);
+      } catch { toast.error('Failed to load asset mapping'); }
+      finally { setLoadingAssets(false); }
+    })();
   }, [shipmentNo]);
 
   // Group scans by lot value so repeats (same lot scanned more than once) show together under one
@@ -129,9 +145,10 @@ export default function ShipmentViewPage() {
           <div className="flex items-center gap-3">
             <h1 className="text-2xl font-bold text-gray-900">{shipmentNo}</h1>
             {row && <StatusBadge status={row.curr_status} />}
+            {row && <OverdueTag row={row} testId="orgin-view-overdue-tag" />}
           </div>
         </div>
-        {row?.curr_status === 'TRANSIT' && (
+        {row?.curr_status === 'TRANSIT' && canEdit && (
           <Link href={`/orgin/${encodeURIComponent(shipmentNo)}/edit`} data-testid="orgin-view-edit-link"
             className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white text-sm font-semibold rounded-lg hover:bg-blue-700 shadow-sm">
             <RiEditLine className="w-4 h-4" /> Edit
@@ -158,6 +175,10 @@ export default function ShipmentViewPage() {
               <Field label="LR Date" value={formatDateOnly(row.lr_date)} />
               <Field label="Transit Days" value={row.transit_days} />
               <Field label="Transporter" value={transporterDisplayName(row)} />
+              <div className="col-span-2 min-w-0">
+                <div className="text-[11px] font-bold uppercase tracking-wide text-slate-400">Tracking Link</div>
+                <div className="mt-0.5"><TrackingLink link={row.tracking_link} testId="orgin-view-tracking-link" /></div>
+              </div>
               <Field label="Fast Mode"
                 badge={row.fast_mode === 'Y'
                   ? { text: 'Yes', color: 'green' }
@@ -222,6 +243,26 @@ export default function ShipmentViewPage() {
                   </div>
                 ))}
               </div>
+            )}
+          </Card>
+
+          <Card title={`Asset Mapping${assets.length > 0 ? ` (${assets.length})` : ''}`} icon={RiBarcodeBoxLine} accent="teal">
+            {loadingAssets ? (
+              <div className="py-6 text-center text-slate-400 text-sm">Loading…</div>
+            ) : assets.length === 0 ? (
+              <div data-testid="orgin-view-assets-empty-state" className="py-6 text-center text-slate-400 text-sm">No assets mapped.</div>
+            ) : (
+              <ul data-testid="orgin-view-assets-list" className="space-y-2">
+                {assets.map((a, i) => (
+                  <li key={a.id} data-testid={`orgin-view-asset-${a.id}`}
+                    className="flex items-start gap-3 p-3 bg-teal-50/40 border border-teal-100 rounded-lg">
+                    <span className="px-2 py-0.5 rounded-full bg-teal-100 text-teal-700 text-xs font-bold shrink-0">#{i + 1}</span>
+                    <div className="flex-1 min-w-0">
+                      <AssetScanValues code={a.scanCode} testId={`orgin-view-asset-${a.id}-values`} />
+                    </div>
+                  </li>
+                ))}
+              </ul>
             )}
           </Card>
 

@@ -1,5 +1,6 @@
 'use client';
 
+import OverdueTag from '@/components/ui/OverdueTag';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import {
@@ -20,7 +21,8 @@ import {
   RiImageLine, RiEyeLine, RiInboxUnarchiveLine, RiInboxArchiveLine, RiImage2Line,
   RiLockLine, RiCheckLine,
 } from 'react-icons/ri';
-import { getLocId } from '@/lib/auth';
+import { isAdmin } from '@/lib/auth';
+import { useAccess } from '@/lib/access';
 
 const STATUS_PILLS = [
   { label: 'All', value: '' },
@@ -28,7 +30,8 @@ const STATUS_PILLS = [
   { label: 'In Transit', value: 'TRANSIT' },
   { label: 'Received', value: 'RECEIVED' },
   { label: 'Work In-Progress', value: 'WORK IN-PROGRESS' },
-  { label: 'Over Due', value: 'OVER DUE' },
+  // Overdue = ETA passed: not received yet, or received after the ETA date (backend filter)
+  { label: 'Overdue (incl. received late)', value: 'OVER DUE' },
   { label: 'Completed', value: 'COMPLETED' },
 ];
 
@@ -74,16 +77,15 @@ export default function DestinationPage() {
   const [receiveExistingKinds, setReceiveExistingKinds] = useState<Set<DocKind>>(new Set());
   const [unlocked, setUnlocked] = useState(false);
   const [confirmSubmit, setConfirmSubmit] = useState(false);
-  const locId = getLocId();
-  // HQ/admin (no fixed location) can re-open a submitted/locked record via "Enable Edit" —
-  // matches the legacy app's loc_id === -1 escape hatch, same modern equivalent used in auth.ts.
-  const canForceUnlock = locId == null;
+  // Re-opening a submitted/locked record ("Enable Edit") is Admin-only, like Billing's Enable Edit.
+  const canReceive = useAccess().canEdit('RECEIVING');
+  const canForceUnlock = isAdmin() && canReceive;
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
       const res = await getOrginList({
-        loc_id: locId != null ? String(locId) : '',
+        loc_id: '', // no location filter - every user sees all routes
         flag: 'D',
         status: statusFilter ? [statusFilter] : [],
         fromDate, toDate,
@@ -91,7 +93,7 @@ export default function DestinationPage() {
       setAll(res.data?.data ?? []);
     } catch { toast.error('Failed to load inbound shipments'); }
     finally { setLoading(false); }
-  }, [locId, statusFilter, fromDate, toDate]);
+  }, [statusFilter, fromDate, toDate]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -231,7 +233,7 @@ export default function DestinationPage() {
     { key: 'transporter_name', label: 'Transporter' },
     { key: 'vehicle_no', label: 'Vehicle No' },
     { key: 'lr_date', label: 'LR Date', render: (row) => formatDateOnly(row.lr_date) },
-    { key: 'curr_status', label: 'Status', render: (row) => statusBadge(row.curr_status) },
+    { key: 'curr_status', label: 'Status', render: (row) => <span className="inline-flex items-center whitespace-nowrap">{statusBadge(row.curr_status)}<OverdueTag row={row} testId={`overdue-tag-${row.id}`} /></span> },
     { key: 'vehicle_reported_on', label: 'Vehicle Reported On', render: (row) => formatDateTime(row.vehicle_reported_on) },
     {
       key: 'actions', label: 'Actions',
@@ -241,7 +243,7 @@ export default function DestinationPage() {
           {
             label: isLocked(row) ? (canForceUnlock ? 'Enable Edit' : 'Locked') : 'Receive',
             icon: RiInboxUnarchiveLine,
-            hidden: isLocked(row) && !canForceUnlock,
+            hidden: isLocked(row) ? !canForceUnlock : !canReceive,
             onClick: () => openReceive(row),
             testId: isLocked(row) ? `destination-enable-edit-button-${row.shipment_no}` : `destination-receive-button-${row.shipment_no}`,
           },

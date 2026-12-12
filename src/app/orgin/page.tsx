@@ -1,5 +1,6 @@
 'use client';
 
+import OverdueTag from '@/components/ui/OverdueTag';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -14,7 +15,8 @@ import ActionMenu from '@/components/ui/ActionMenu';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import { formatDateTime, formatDateOnly } from '@/lib/dateTime';
 import { RiAddLine, RiDeleteBinLine, RiEyeLine } from 'react-icons/ri';
-import { isAdmin, getLocId } from '@/lib/auth';
+import { isAdmin } from '@/lib/auth';
+import { useAccess } from '@/lib/access';
 
 const STATUS_PILLS = [
   { label: 'All', value: '' },
@@ -22,7 +24,8 @@ const STATUS_PILLS = [
   { label: 'In Transit', value: 'TRANSIT' },
   { label: 'Received', value: 'RECEIVED' },
   { label: 'Work In-Progress', value: 'WORK IN-PROGRESS' },
-  { label: 'Over Due', value: 'OVER DUE' },
+  // Overdue = ETA passed: not received yet, or received after the ETA date (backend filter)
+  { label: 'Overdue (incl. received late)', value: 'OVER DUE' },
   { label: 'Completed', value: 'COMPLETED' },
 ];
 
@@ -62,13 +65,13 @@ export default function OrginPage() {
   const [pageSize, setPageSize] = useState(10);
   const [confirmRow, setConfirmRow] = useState<Orgin | null>(null);
   const admin = isAdmin();
-  const locId = getLocId();
+  const canEdit = useAccess().canEdit('SHIPMENTS');
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
       const res = await getOrginList({
-        loc_id: locId != null ? String(locId) : '',
+        loc_id: '', // no location filter - every user sees all routes
         flag: 'O',
         status: statusFilter ? [statusFilter] : [],
         fromDate, toDate,
@@ -76,7 +79,7 @@ export default function OrginPage() {
       setAll(res.data?.data ?? []);
     } catch { toast.error('Failed to load shipments'); }
     finally { setLoading(false); }
-  }, [locId, statusFilter, fromDate, toDate]);
+  }, [statusFilter, fromDate, toDate]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -144,7 +147,7 @@ export default function OrginPage() {
       key: 'ata', label: 'ATA',
       render: (row) => row.vehicle_reported_on ? formatDateTime(row.vehicle_reported_on) : '—',
     },
-    { key: 'curr_status', label: 'Status', render: (row) => statusBadge(row.curr_status) },
+    { key: 'curr_status', label: 'Status', render: (row) => <span className="inline-flex items-center whitespace-nowrap">{statusBadge(row.curr_status)}<OverdueTag row={row} testId={`overdue-tag-${row.id}`} /></span> },
     { key: 'created_By', label: 'Created By' },
     {
       key: 'actions', label: 'Actions',
@@ -175,10 +178,12 @@ export default function OrginPage() {
           <h1 className="text-2xl font-bold text-gray-900">Shipments</h1>
           <p className="text-sm text-gray-500 mt-0.5">{filtered.length} of {all.length} records</p>
         </div>
-        <Link href="/orgin/new" data-testid="orgin-new-shipment-button"
-          className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2.5 rounded-lg text-sm font-medium flex items-center justify-center gap-2">
-          <RiAddLine /> New Shipment
-        </Link>
+        {canEdit && (
+          <Link href="/orgin/new" data-testid="orgin-new-shipment-button"
+            className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2.5 rounded-lg text-sm font-medium flex items-center justify-center gap-2">
+            <RiAddLine /> New Shipment
+          </Link>
+        )}
       </div>
 
       {/* Filters */}
